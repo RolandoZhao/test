@@ -5,181 +5,232 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>五行流转 Loading</title>
     <style>
-        body {
+        :root {
+            /* 调整这里可以改变动画速度 */
+            --cycle-speed: 5s;
+        }
+
+        body, html {
             margin: 0;
             padding: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            background-color: #f4e4bc; /* Rice paper color */
-            background-image: url('https://www.transparenttextures.com/patterns/cream-paper.png');
-            font-family: "Microsoft YaHei", "SimHei", sans-serif;
-            overflow: hidden;
-        }
-
-        .container {
-            position: relative;
-            width: 800px;
-            height: 800px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-        }
-
-        svg {
             width: 100%;
             height: 100%;
-            /* drop-shadow: 0 10px 20px rgba(0,0,0,0.1); */
+            overflow: hidden;
+            background-color: #f4e4bc; /* 米色背景 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
 
-        /* --- Animations --- */
-
-        /* 1. Floating Effect (Suspension) */
-        @keyframes float {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-10px); }
+        .scene {
+            position: relative;
+            /* 设定画框比例，这里按照原图大致比例设定 */
+            width: 100vw;
+            height: 56.25vw; /* 16:9 比例 */
+            max-height: 100vh;
+            max-width: 177.78vh; /* 16:9 比例 */
+            
+            /* 底图：作为静态背景 */
+            background: url('./background.png') no-repeat center center;
+            background-size: cover;
+            box-shadow: 0 0 50px rgba(0,0,0,0.5);
         }
 
-        .element-group {
-            animation: float 4s ease-in-out infinite;
-            transform-origin: center;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
-        
-        /* Stagger floats so they don't move in unison */
-        #wood-group { animation-delay: 0s; }
-        #fire-group { animation-delay: 0.8s; }
-        #earth-group { animation-delay: 1.6s; }
-        #metal-group { animation-delay: 2.4s; }
-        #water-group { animation-delay: 3.2s; }
-
-        /* 2. The Cycle (Sequential Glowing) */
-        /* We use a class that JS or CSS animation will trigger */
-        @keyframes pulse-glow {
-            0% { filter: brightness(1) drop-shadow(0 0 0 rgba(0,0,0,0)); transform: scale(1); }
-            50% { filter: brightness(1.3) drop-shadow(0 0 15px currentColor); transform: scale(1.1); }
-            100% { filter: brightness(1) drop-shadow(0 0 0 rgba(0,0,0,0)); transform: scale(1); }
-        }
-
-        /* Individual animations for the "Cycle" effect */
-        .cycle-anim {
-            animation: pulse-glow 5s infinite;
-        }
-        
-        #wood-group { color: #4CAF50; animation-name: float, wood-glow; animation-duration: 4s, 5s; animation-iteration-count: infinite, infinite; }
-        #fire-group { color: #FF5722; animation-name: float, fire-glow; animation-duration: 4s, 5s; animation-iteration-count: infinite, infinite; }
-        #earth-group { color: #795548; animation-name: float, earth-glow; animation-duration: 4s, 5s; animation-iteration-count: infinite, infinite; }
-        #metal-group { color: #FFC107; animation-name: float, metal-glow; animation-duration: 4s, 5s; animation-iteration-count: infinite, infinite; }
-        #water-group { color: #2196F3; animation-name: float, water-glow; animation-duration: 4s, 5s; animation-iteration-count: infinite, infinite; }
-
-        /* Define specific glow timings for the 5-step cycle (Total 5s) */
-        /* 0-1s: Wood, 1-2s: Fire, 2-3s: Earth, 3-4s: Metal, 4-5s: Water */
-        
-        @keyframes wood-glow {
-            0%, 20% { filter: drop-shadow(0 0 15px #4CAF50) brightness(1.2); transform: scale(1.05) translateY(0); }
-            25%, 100% { filter: drop-shadow(0 0 0 rgba(0,0,0,0)); transform: scale(1) translateY(0); } /* translateY overridden by float? No, distinct properties need care. */
-        }
-        /* Actually combining transform animations is tricky in CSS. 
-           Better approach: Apply float to a wrapper <g>, and glow/scale to the inner content.
-           Let's fix SVG structure for this.
+        /* 
+           通用图层样式 
+           每一个 .layer 实际上都是一张完整的 background.png
+           但是我们只显示其中的一小部分（通过 mask-image）
         */
-
-        /* 3. Taiji Spin */
-        @keyframes spin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
-        }
-        #taiji {
-            transform-origin: 400px 400px; /* Center of SVG */
-            animation: spin 10s linear infinite;
-        }
-
-        /* 4. Loading Bar Wave */
-        @keyframes wave-move {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-50%); }
-        }
-        .wave-path {
-            animation: wave-move 2s linear infinite;
+        .layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('./background.png') no-repeat center center;
+            background-size: cover;
+            pointer-events: none;
+            mix-blend-mode: normal; 
+            transition: all 0.5s ease;
+            opacity: 0.9; 
         }
 
-        .loading-text {
-            font-size: 24px;
-            fill: #5d4037;
-            font-weight: bold;
-            letter-spacing: 2px;
-            animation: text-blink 2s infinite;
-        }
-        @keyframes text-blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.6; }
+        /* =========================================
+           CSS 遮罩区域 (Soft Masks)
+           使用径向渐变来"挖"出元素
+           位置参数 (at x% y%) 需要根据您的原图微调
+           ========================================= */
+
+        /* 1. 木 (Wood) - 左上松树 */
+        .layer-wood {
+            -webkit-mask-image: radial-gradient(ellipse 13% 22% at 33% 38%, black 40%, transparent 75%);
+            mask-image: radial-gradient(ellipse 13% 22% at 33% 38%, black 40%, transparent 75%);
+            animation: breathe 4s ease-in-out infinite;
         }
 
-        /* 5. Cycle Arrow Rotation */
-        @keyframes rotate-cycle {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
+        /* 2. 火 (Fire) - 顶部凤凰 */
+        .layer-fire {
+            -webkit-mask-image: radial-gradient(ellipse 12% 20% at 50% 15%, black 40%, transparent 75%);
+            mask-image: radial-gradient(ellipse 12% 20% at 50% 15%, black 40%, transparent 75%);
+            animation: breathe 4s ease-in-out infinite 1s; /* 延迟起动 */
+            filter: brightness(1.2) saturate(1.2); /* 火焰自带高亮 */
         }
-        #cycle-arrows {
-            transform-origin: 400px 400px;
-            animation: rotate-cycle 20s linear infinite;
-            opacity: 0.6;
+
+        /* 3. 土 (Earth) - 右上山峰 */
+        .layer-earth {
+            -webkit-mask-image: radial-gradient(ellipse 15% 25% at 68% 40%, black 40%, transparent 75%);
+            mask-image: radial-gradient(ellipse 15% 25% at 68% 40%, black 40%, transparent 75%);
+            animation: breathe 4s ease-in-out infinite 2s;
+        }
+
+        /* 4. 金 (Metal) - 右下金币 */
+        .layer-metal {
+            -webkit-mask-image: radial-gradient(ellipse 12% 18% at 62% 75%, black 40%, transparent 75%);
+            mask-image: radial-gradient(ellipse 12% 18% at 62% 75%, black 40%, transparent 75%);
+            animation: breathe 4s ease-in-out infinite 3s;
+        }
+
+        /* 5. 水 (Water) - 左下龙/水 */
+        .layer-water {
+            -webkit-mask-image: radial-gradient(ellipse 15% 20% at 38% 70%, black 40%, transparent 75%);
+            mask-image: radial-gradient(ellipse 15% 20% at 38% 70%, black 40%, transparent 75%);
+            animation: breathe 4s ease-in-out infinite 4s;
+        }
+
+        /* 6. 核心 (Core) - 中间太极 */
+        .layer-core {
+            -webkit-mask-image: radial-gradient(circle 9% at 50% 50%, black 30%, transparent 80%);
+            mask-image: radial-gradient(circle 9% at 50% 50%, black 30%, transparent 80%);
+            animation: heartbeat 2s ease-in-out infinite;
+            z-index: 10;
+        }
+
+        /* =========================================
+           特效动画
+           ========================================= */
+
+        /* 呼吸悬浮效果：让元素看起来漂浮 */
+        @keyframes breathe {
+            0%, 100% { transform: scale(1) translateY(0); filter: brightness(1); }
+            50% { transform: scale(1.03) translateY(-3px); filter: brightness(1.15); }
+        }
+
+        /* 心跳：用于中间太极 */
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0 rgba(255,255,200,0)); }
+            50% { transform: scale(1.08); filter: drop-shadow(0 0 25px rgba(255,215,0,0.8)); }
+        }
+
+        /* 流转光效环 (Overlay) */
+        .energy-ring-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 45%; /* 大约覆盖五元素的圈 */
+            height: 80%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            /* 旋转动画 */
+            animation: spin-light 10s linear infinite;
+        }
+
+        .energy-dot {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 50px;
+            height: 50px;
+            background: radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(255,255,255,0) 70%);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 30px 10px rgba(255, 255, 255, 0.6);
+            mix-blend-mode: screen;
+        }
+
+        @keyframes spin-light {
+            0% { transform: translate(-50%, -50%) rotate(0deg); }
+            100% { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        /* 
+           高亮激活状态类 (JavaScript 控制)
+           当 JS 判断能量流转到该元素时，添加此类让其发光
+        */
+        .active-element {
+            filter: brightness(1.5) drop-shadow(0 0 20px gold) !important;
+            transform: scale(1.05) !important;
+            z-index: 5;
+            transition: all 0.5s ease;
+        }
+
+        /* Loading 文字覆盖层 */
+        .loading-text-mask {
+            position: absolute;
+            bottom: 5%;
+            width: 100%;
+            text-align: center;
+            font-size: 2vw;
+            color: transparent;
+            font-family: serif;
+            /* 简单的光扫过文字效果 */
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.8), transparent);
+            background-size: 50% 100%;
+            background-repeat: no-repeat;
+            background-position: -50% 0;
+            animation: shine-text 2s infinite;
+            pointer-events: none;
+        }
+
+        @keyframes shine-text {
+            0% { background-position: -50% 0; }
+            100% { background-position: 150% 0; }
         }
 
     </style>
 </head>
 <body>
 
-<div class="container">
-    <svg viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-            <!-- Gradients -->
-            <linearGradient id="grad-fire" x1="0%" y1="100%" x2="0%" y2="0%">
-                <stop offset="0%" style="stop-color:#FFC107;stop-opacity:1" />
-                <stop offset="50%" style="stop-color:#FF5722;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#D84315;stop-opacity:1" />
-            </linearGradient>
-            <linearGradient id="grad-wood" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" style="stop-color:#2E7D32;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#8BC34A;stop-opacity:1" />
-            </linearGradient>
-            <linearGradient id="grad-water" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" style="stop-color:#2196F3;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#0D47A1;stop-opacity:1" />
-            </linearGradient>
-            <linearGradient id="grad-metal" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" style="stop-color:#FFECB3;stop-opacity:1" />
-                <stop offset="50%" style="stop-color:#FFC107;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#FF8F00;stop-opacity:1" />
-            </linearGradient>
-            <linearGradient id="grad-earth" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" style="stop-color:#8D6E63;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#4E342E;stop-opacity:1" />
-            </linearGradient>
-            <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-                <feGaussianBlur stdDeviation="5" result="coloredBlur"/>
-                <feMerge>
-                    <feMergeNode in="coloredBlur"/>
-                    <feMergeNode in="SourceGraphic"/>
-                </feMerge>
-            </filter>
-        </defs>
+    <div class="scene">
+        <!-- 分层动画层 -->
+        <div class="layer layer-wood" id="wood"></div>
+        <div class="layer layer-fire" id="fire"></div>
+        <div class="layer layer-earth" id="earth"></div>
+        <div class="layer layer-metal" id="metal"></div>
+        <div class="layer layer-water" id="water"></div>
+        <div class="layer layer-core" id="core"></div>
 
-        <!-- Background Cycle Arrows -->
-        <g id="cycle-arrows">
-            <circle cx="400" cy="400" r="280" fill="none" stroke="#d7ccc8" stroke-width="2" stroke-dasharray="20, 10" />
-            <!-- Simplified arrows -->
-            <path d="M 400 100 L 410 110 L 400 120" fill="none" stroke="#8d6e63" stroke-width="3" transform="rotate(0 400 400)" />
-            <path d="M 400 100 L 410 110 L 400 120" fill="none" stroke="#8d6e63" stroke-width="3" transform="rotate(72 400 400)" />
-            <path d="M 400 100 L 410 110 L 400 120" fill="none" stroke="#8d6e63" stroke-width="3" transform="rotate(144 400 400)" />
-            <path d="M 400 100 L 410 110 L 400 120" fill="none" stroke="#8d6e63" stroke-width="3" transform="rotate(216 400 400)" />
-            <path d="M 400 100 L 410 110 L 400 120" fill="none" stroke="#8d6e63" stroke-width="3" transform="rotate(288 400 400)" />
-        </g>
+        <!-- 流转的光球 -->
+        <div class="energy-ring-container">
+            <div class="energy-dot"></div>
+        </div>
+        
+        <!-- Loading 光效 -->
+        <div class="loading-text-mask"></div>
+    </div>
 
-        <!-- CENTER: Person & Taiji -->
-        <g id="center-group">
-             <!-- Person Silhouette -->
-            <path d="M 400 340 A 20 20 0 1 1 400 300 A 20 20 0 1 1
+    <script>
+        // 简单的逻辑：依次点亮五行
+        const elements = ['wood', 'fire', 'earth', 'metal', 'water'];
+        let currentIndex = 0;
+
+        function cycleElements() {
+            // 1. 移除所有高亮
+            elements.forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.classList.remove('active-element');
+            });
+
+            // 2. 点亮当前元素
+            const currentId = elements[currentIndex];
+            const el = document.getElementById(currentId);
+            if(el) el.classList.add('active-element');
+
+            // 3. 准备下一个
+            currentIndex = (currentIndex + 1) % elements.length;
+        }
+
+        // 每 1.2 秒切换一次，形成流转感
+        setInterval(cycleElements, 1200);
+    </script>
+</body>
+</html>
